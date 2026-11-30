@@ -15,10 +15,41 @@ const EMOJIS = [
   '☕', '🍚', '🥦', '🐟', '🍗', '🥚', '🧾', '📊',
 ];
 
+const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const max = 1280;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      let quality = 0.85;
+      let out = canvas.toDataURL('image/jpeg', quality);
+      while (out.length > 1200000 && quality > 0.4) {
+        quality -= 0.15;
+        out = canvas.toDataURL('image/jpeg', quality);
+      }
+      resolve(out);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('ছবিটি পড়া যায়নি — JPG/PNG ছবি দিন'));
+    };
+    img.src = url;
+  });
+}
+
 function lastActivity(contact) {
   if (!contact.last_at) return 'কোনো বার্তা নেই';
   const prefix = contact.last_sender_id === contact.id ? '' : 'আপনি: ';
-  return `${prefix}${contact.last_body}`;
+  const text = contact.last_body || (contact.last_has_photo ? '📷 ছবি' : '');
+  return `${prefix}${text}`;
 }
 
 function lastTime(contact) {
@@ -41,10 +72,25 @@ export default function Messages() {
   const [sending, setSending] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const [soundOn, setSoundOn] = useState(soundEnabled());
+  const [reactFor, setReactFor] = useState(null);
+  const [pendingPhoto, setPendingPhoto] = useState(null);
+  const [photoView, setPhotoView] = useState(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const bottomRef = useRef(null);
   const lastSeenRef = useRef(0);
   const emojiRef = useRef(null);
   const inputRef = useRef(null);
+  const fileRef = useRef(null);
+  const pressTimer = useRef(null);
+
+  useEffect(() => {
+    if (reactFor === null) return undefined;
+    const close = (e) => {
+      if (!e.target.closest('.react-bar') && !e.target.closest('.chat-msg')) setReactFor(null);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [reactFor]);
 
   useEffect(() => {
     if (!showEmoji) return undefined;
@@ -138,15 +184,18 @@ export default function Messages() {
   const send = async (e) => {
     e.preventDefault();
     const body = draft.trim();
-    if (!body || !selected || sending) return;
+    if ((!body && !pendingPhoto) || !selected || sending) return;
     setSending(true);
     setError('');
     try {
+      const payload = selected.isGroup ? { body } : { recipient_id: selected.id, body };
+      if (pendingPhoto) payload.photo = pendingPhoto;
       await api(selected.isGroup ? '/messages/group' : '/messages', {
         method: 'POST',
-        body: JSON.stringify(selected.isGroup ? { body } : { recipient_id: selected.id, body }),
+        body: JSON.stringify(payload),
       });
       setDraft('');
+      setPendingPhoto(null);
       const data = selected.isGroup
         ? await api('/messages/group')
         : await api(`/messages/${selected.id}`);
@@ -157,6 +206,40 @@ export default function Messages() {
       setSending(false);
     }
   };
+
+  const pickPhoto = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoBusy(true);
+    setError('');
+    try {
+      setPendingPhoto(await compressImage(file));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const react = async (m, emoji) => {
+    setReactFor(null);
+    try {
+      const data = await api(
+        selected.isGroup ? `/messages/group/${m.id}/react` : `/messages/${m.id}/react`,
+        { method: 'POST', body: JSON.stringify({ emoji }) }
+      );
+      setMessages((list) => list.map((x) => (x.id === m.id ? { ...x, reactions: data.reactions } : x)));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const startPress = (m) => {
+    clearTimeout(pressTimer.current);
+    pressTimer.current = setTimeout(() => setReactFor(m.id), 450);
+  };
+  const cancelPress = () => clearTimeout(pressTimer.current);
 
   const removeMessage = async (m) => {
     if (!window.confirm('এই বার্তাটি সবার জন্য মুছে ফেলবেন? কেউ আর দেখতে পাবে না।')) return;
@@ -218,8 +301,8 @@ export default function Messages() {
                   {group.unread > 0 && <span className="chat-unread">{bnDigits(group.unread)}</span>}
                 </span>
                 <span className="chat-person-last">
-                  {group.last_body
-                    ? `${group.last_sender_id === user?.id ? 'আপনি' : group.last_sender_name}: ${group.last_body}`
+                  {group.last_at
+                    ? `${group.last_sender_id === user?.id ? 'আপনি' : group.last_sender_name}: ${group.last_body || (group.last_has_photo ? '📷 ছবি' : '')}`
                     : 'সব অ্যাকাউন্ট একসাথে কথা বলুন'}
                 </span>
               </span>
@@ -302,12 +385,55 @@ export default function Messages() {
                               <Icon name="trash" size={14} />
                             </button>
                           )}
-                          <div className={`chat-msg ${m.sender_id === user?.id ? 'mine' : 'theirs'}`}>
-                            {selected.isGroup && m.sender_id !== user?.id && (
-                              <div className="chat-msg-sender">{m.sender_name}</div>
+                          <div className="chat-bubble-wrap">
+                            {reactFor === m.id && (
+                              <div className="react-bar">
+                                {REACTIONS.map((emoji) => (
+                                  <button key={emoji} type="button" onClick={() => react(m, emoji)}>
+                                    {emoji}
+                                  </button>
+                                ))}
+                              </div>
                             )}
-                            {m.body}
-                            <div className="chat-msg-time">{fmtDateTime(m.created_at).split(', ')[1]}</div>
+                            <div
+                              className={`chat-msg ${m.sender_id === user?.id ? 'mine' : 'theirs'} ${m.has_photo ? 'has-photo' : ''}`}
+                              onPointerDown={() => startPress(m)}
+                              onPointerUp={cancelPress}
+                              onPointerLeave={cancelPress}
+                              onContextMenu={(e) => {
+                                e.preventDefault();
+                                setReactFor(m.id);
+                              }}
+                            >
+                              {selected.isGroup && m.sender_id !== user?.id && (
+                                <div className="chat-msg-sender">{m.sender_name}</div>
+                              )}
+                              {m.has_photo && (
+                                <img
+                                  className="chat-photo"
+                                  src={selected.isGroup ? `/api/messages/group/photo/${m.id}` : `/api/messages/photo/${m.id}`}
+                                  alt="পাঠানো ছবি"
+                                  onClick={() => setPhotoView(selected.isGroup ? `/api/messages/group/photo/${m.id}` : `/api/messages/photo/${m.id}`)}
+                                />
+                              )}
+                              {m.body}
+                              <div className="chat-msg-time">{fmtDateTime(m.created_at).split(', ')[1]}</div>
+                            </div>
+                            {m.reactions && m.reactions.length > 0 && (
+                              <div className="react-pills">
+                                {m.reactions.map((r) => (
+                                  <button
+                                    key={r.emoji}
+                                    type="button"
+                                    className={`react-pill ${r.mine ? 'mine' : ''}`}
+                                    onClick={() => react(m, r.emoji)}
+                                    title={r.mine ? 'সরান' : 'যোগ দিন'}
+                                  >
+                                    {r.emoji} {bnDigits(r.count)}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -317,7 +443,38 @@ export default function Messages() {
                 <div ref={bottomRef} />
               </div>
 
+              {pendingPhoto && (
+                <div className="photo-preview">
+                  <img src={pendingPhoto} alt="ছবির প্রিভিউ" />
+                  <span>ছবি প্রস্তুত — পাঠান চাপুন</span>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => setPendingPhoto(null)}
+                    aria-label="ছবি বাদ দিন"
+                  >
+                    <Icon name="close" size={16} />
+                  </button>
+                </div>
+              )}
               <form className="chat-form" onSubmit={send}>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  onChange={pickPhoto}
+                />
+                <button
+                  type="button"
+                  className="icon-btn photo-btn"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={photoBusy}
+                  title="ফটো পাঠান"
+                  aria-label="ফটো পাঠান"
+                >
+                  <Icon name="image" />
+                </button>
                 <div className="emoji-wrap" ref={emojiRef}>
                   {showEmoji && (
                     <div className="emoji-panel">
@@ -346,7 +503,7 @@ export default function Messages() {
                   maxLength={2000}
                   autoComplete="off"
                 />
-                <button className="btn primary" type="submit" disabled={sending || !draft.trim()}>
+                <button className="btn primary" type="submit" disabled={sending || (!draft.trim() && !pendingPhoto)}>
                   <Icon name="send" size={17} />
                   পাঠান
                 </button>
@@ -359,6 +516,15 @@ export default function Messages() {
           )}
         </section>
       </div>
+
+      {photoView && (
+        <div className="photo-lightbox" onClick={() => setPhotoView(null)}>
+          <img src={photoView} alt="বড় করে দেখা ছবি" />
+          <button type="button" className="icon-btn lightbox-close" aria-label="বন্ধ করুন">
+            <Icon name="close" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -79,6 +79,21 @@ CREATE TABLE IF NOT EXISTS group_reads (
   last_read_id INTEGER NOT NULL DEFAULT 0
 );
 
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS photo_data TEXT;
+ALTER TABLE group_messages ADD COLUMN IF NOT EXISTS photo_data TEXT;
+
+CREATE TABLE IF NOT EXISTS message_reactions (
+  id SERIAL PRIMARY KEY,
+  message_id INTEGER NOT NULL,
+  is_group BOOLEAN NOT NULL DEFAULT false,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (message_id, is_group, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_reactions_message ON message_reactions (message_id, is_group);
+
 CREATE OR REPLACE VIEW expenses_detailed AS
 SELECT
   e.id,

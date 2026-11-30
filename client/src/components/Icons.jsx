@@ -114,6 +114,10 @@ export function Icon({ name, size = 20 }) {
       return (
         <svg {...common}><path d="M11 5 6.5 9H3v6h3.5L11 19Z" /><path d="M16 9.5l5 5M21 9.5l-5 5" /></svg>
       );
+    case 'image':
+      return (
+        <svg {...common}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="M21 16l-5-5-9 9" /></svg>
+      );
     default:
       return null;
   }
