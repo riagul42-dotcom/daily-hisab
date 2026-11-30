@@ -41,6 +41,7 @@ const distDir = path.join(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(distDir)) {
   app.use(express.static(distDir, { index: false, maxAge: '1h' }));
   app.get(/^(?!\/api\/).*/, (req, res) => {
+    res.set('Cache-Control', 'no-store');
     res.sendFile(path.join(distDir, 'index.html'));
   });
 }
