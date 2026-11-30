@@ -102,6 +102,18 @@ export function Icon({ name, size = 20 }) {
       return (
         <svg {...common}><path d="M15 18l-6-6 6-6" /></svg>
       );
+    case 'emoji':
+      return (
+        <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /><path d="M9 9.5v.01M15 9.5v.01" /></svg>
+      );
+    case 'volume':
+      return (
+        <svg {...common}><path d="M11 5 6.5 9H3v6h3.5L11 19Z" /><path d="M15 9a4 4 0 0 1 0 6" /><path d="M17.5 6.5a8 8 0 0 1 0 11" /></svg>
+      );
+    case 'mute':
+      return (
+        <svg {...common}><path d="M11 5 6.5 9H3v6h3.5L11 19Z" /><path d="M16 9.5l5 5M21 9.5l-5 5" /></svg>
+      );
     default:
       return null;
   }

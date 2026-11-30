@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { ROLE_LABELS } from '../constants.js';
 import { bnDigits } from '../format.js';
+import { playPing } from '../sound.js';
 import { Icon } from './Icons.jsx';
 
 const NAV = [
@@ -30,6 +31,7 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
+  const unreadRef = useRef({ init: false, prev: 0 });
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -42,7 +44,13 @@ export default function Layout() {
     const load = async () => {
       try {
         const data = await api('/messages/unread');
-        if (alive) setUnread(data.total || 0);
+        if (!alive) return;
+        const total = data.total || 0;
+        const track = unreadRef.current;
+        if (track.init && total > track.prev) playPing();
+        track.init = true;
+        track.prev = total;
+        setUnread(total);
       } catch {
         /* নীরবে বাদ */
       }

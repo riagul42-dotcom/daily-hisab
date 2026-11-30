@@ -1676,6 +1676,120 @@ tbody tr:hover {
   padding: 10px 12px;
   border-top: 1px solid #e6f3ec;
   background: #fff;
+  position: relative;
+}
+
+.emoji-wrap {
+  display: contents;
+}
+
+.emoji-btn {
+  align-self: center;
+  color: var(--green-700, #047857);
+}
+
+.emoji-btn.on {
+  background: var(--green-50);
+  color: var(--green-600);
+}
+
+.emoji-panel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 12px;
+  right: 12px;
+  z-index: 6;
+  background: #fff;
+  border: 1px solid #dcefe4;
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(6, 78, 59, 0.16);
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.emoji-panel button {
+  border: none;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  padding: 7px 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.emoji-panel button:hover {
+  background: var(--green-50);
+}
+
+.sound-toggle {
+  color: var(--muted);
+  border: 1px solid #e0efe6;
+  background: #fff;
+}
+
+.sound-toggle.on {
+  color: var(--green-600);
+  border-color: #bfe6cf;
+  background: var(--green-50);
+}
+
+.chat-msg-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-msg-row.mine {
+  justify-content: flex-end;
+}
+
+.chat-del {
+  border: none;
+  background: none;
+  color: #b91c1c;
+  opacity: 0;
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 8px;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.chat-msg-row:hover .chat-del,
+.chat-del:focus-visible {
+  opacity: 0.85;
+}
+
+.chat-del:hover {
+  background: #fee2e2;
+}
+
+.chat-people-list::-webkit-scrollbar,
+.chat-messages::-webkit-scrollbar,
+.emoji-panel::-webkit-scrollbar {
+  width: 8px;
+}
+
+.chat-people-list::-webkit-scrollbar-track,
+.chat-messages::-webkit-scrollbar-track,
+.emoji-panel::-webkit-scrollbar-track {
+  background: #f0f8f3;
+}
+
+.chat-people-list::-webkit-scrollbar-thumb,
+.chat-messages::-webkit-scrollbar-thumb,
+.emoji-panel::-webkit-scrollbar-thumb {
+  background: #bfe3cf;
+  border-radius: 8px;
+}
+
+.chat-people-list::-webkit-scrollbar-thumb:hover,
+.chat-messages::-webkit-scrollbar-thumb:hover,
+.emoji-panel::-webkit-scrollbar-thumb:hover {
+  background: #93d3b1;
 }
 
 .chat-form input {
@@ -1751,6 +1865,10 @@ tbody tr:hover {
 
   .chat-msg {
     max-width: 88%;
+  }
+
+  .chat-del {
+    opacity: 0.55;
   }
 
   .chat-form .btn {

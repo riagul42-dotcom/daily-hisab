@@ -188,4 +188,38 @@ router.post('/', async (req, res, next) => {
   }
 });
 
+router.delete('/group/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'ভুল আইডি' });
+    const { rowCount } = await pool.query(
+      'DELETE FROM group_messages WHERE id = $1 AND sender_id = $2',
+      [id, req.user.id]
+    );
+    if (rowCount === 0) {
+      return res.status(404).json({ error: 'বার্তা পাওয়া যায়নি বা মুছে ফেলার অনুমতি নেই' });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'ভুল আইডি' });
+    const { rowCount } = await pool.query(
+      'DELETE FROM messages WHERE id = $1 AND sender_id = $2',
+      [id, req.user.id]
+    );
+    if (rowCount === 0) {
+      return res.status(404).json({ error: 'বার্তা পাওয়া যায়নি বা মুছে ফেলার অনুমতি নেই' });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

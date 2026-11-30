@@ -4,6 +4,16 @@ import { useAuth } from '../auth.jsx';
 import { Icon } from '../components/Icons.jsx';
 import { ROLE_LABELS } from '../constants.js';
 import { bnDigits, fmtDate, fmtDateTime, toISO } from '../format.js';
+import { playPing, soundEnabled, setSoundEnabled } from '../sound.js';
+
+const EMOJIS = [
+  '😀', '😁', '😂', '🤣', '😊', '😍', '😘', '😎',
+  '🤔', '😅', '😉', '🙂', '😢', '😭', '😡', '😴',
+  '👍', '👎', '👏', '🙏', '💪', '🤝', '✌️', '👋',
+  '❤️', '💚', '💔', '🔥', '⭐', '🎉', '✅', '❌',
+  '💰', '🛒', '📦', '📞', '🏠', '🚗', '☀️', '🌙',
+  '☕', '🍚', '🥦', '🐟', '🍗', '🥚', '🧾', '📊',
+];
 
 function lastActivity(contact) {
   if (!contact.last_at) return 'কোনো বার্তা নেই';
@@ -29,7 +39,21 @@ export default function Messages() {
   const [error, setError] = useState('');
   const [loadingContacts, setLoadingContacts] = useState(true);
   const [sending, setSending] = useState(false);
+  const [showEmoji, setShowEmoji] = useState(false);
+  const [soundOn, setSoundOn] = useState(soundEnabled());
   const bottomRef = useRef(null);
+  const lastSeenRef = useRef(0);
+  const emojiRef = useRef(null);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!showEmoji) return undefined;
+    const close = (e) => {
+      if (emojiRef.current && !emojiRef.current.contains(e.target)) setShowEmoji(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [showEmoji]);
 
   useEffect(() => {
     let alive = true;
@@ -63,6 +87,7 @@ export default function Messages() {
       return undefined;
     }
     let alive = true;
+    lastSeenRef.current = 0;
     const load = async () => {
       try {
         const data = selected.isGroup
@@ -70,6 +95,17 @@ export default function Messages() {
           : await api(`/messages/${selected.id}`);
         if (!alive) return;
         setMessages(data.messages);
+        const last = data.messages[data.messages.length - 1];
+        if (last) {
+          if (
+            lastSeenRef.current !== 0 &&
+            last.id > lastSeenRef.current &&
+            last.sender_id !== user?.id
+          ) {
+            playPing();
+          }
+          lastSeenRef.current = Math.max(lastSeenRef.current, last.id);
+        }
         if (selected.isGroup) {
           setGroup((prev) => (prev.unread ? { ...prev, unread: 0 } : prev));
         }
@@ -83,7 +119,7 @@ export default function Messages() {
       alive = false;
       clearInterval(timer);
     };
-  }, [selected]);
+  }, [selected?.id]);
 
   useEffect(() => {
     if (bottomRef.current) bottomRef.current.scrollIntoView({ block: 'end' });
@@ -122,6 +158,30 @@ export default function Messages() {
     }
   };
 
+  const removeMessage = async (m) => {
+    if (!window.confirm('এই বার্তাটি সবার জন্য মুছে ফেলবেন? কেউ আর দেখতে পাবে না।')) return;
+    try {
+      await api(selected.isGroup ? `/messages/group/${m.id}` : `/messages/${m.id}`, {
+        method: 'DELETE',
+      });
+      setMessages((list) => list.filter((x) => x.id !== m.id));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const addEmoji = (emoji) => {
+    setDraft((d) => (d + emoji).slice(0, 2000));
+    inputRef.current?.focus();
+  };
+
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSoundEnabled(next);
+    if (next) playPing();
+  };
+
   return (
     <div className="page">
       {error && <div className="alert error">{error}</div>}
@@ -131,6 +191,15 @@ export default function Messages() {
           <h2 className="welcome">মেসেঞ্জার</h2>
           <p className="muted">সবার গ্রুপ চ্যাট ও সরাসরি বার্তা</p>
         </div>
+        <button
+          type="button"
+          className={`icon-btn sound-toggle ${soundOn ? 'on' : ''}`}
+          onClick={toggleSound}
+          title={soundOn ? 'সাউন্ড বন্ধ করুন' : 'সাউন্ড চালু করুন'}
+          aria-label={soundOn ? 'সাউন্ড বন্ধ করুন' : 'সাউন্ড চালু করুন'}
+        >
+          <Icon name={soundOn ? 'volume' : 'mute'} />
+        </button>
       </div>
 
       <div className={`chat-shell ${selected ? 'has-thread' : ''}`}>
@@ -219,12 +288,27 @@ export default function Messages() {
                     return (
                       <div key={m.id} className="chat-msg-group">
                         {day !== prevDay && <div className="chat-date">{fmtDate(day)}</div>}
-                        <div className={`chat-msg ${m.sender_id === user?.id ? 'mine' : 'theirs'}`}>
-                          {selected.isGroup && m.sender_id !== user?.id && (
-                            <div className="chat-msg-sender">{m.sender_name}</div>
+                        <div
+                          className={`chat-msg-row ${m.sender_id === user?.id ? 'mine' : 'theirs'}`}
+                        >
+                          {m.sender_id === user?.id && (
+                            <button
+                              type="button"
+                              className="chat-del"
+                              onClick={() => removeMessage(m)}
+                              title="সবার জন্য মুছুন"
+                              aria-label="সবার জন্য মুছুন"
+                            >
+                              <Icon name="trash" size={14} />
+                            </button>
                           )}
-                          {m.body}
-                          <div className="chat-msg-time">{fmtDateTime(m.created_at).split(', ')[1]}</div>
+                          <div className={`chat-msg ${m.sender_id === user?.id ? 'mine' : 'theirs'}`}>
+                            {selected.isGroup && m.sender_id !== user?.id && (
+                              <div className="chat-msg-sender">{m.sender_name}</div>
+                            )}
+                            {m.body}
+                            <div className="chat-msg-time">{fmtDateTime(m.created_at).split(', ')[1]}</div>
+                          </div>
                         </div>
                       </div>
                     );
@@ -234,7 +318,28 @@ export default function Messages() {
               </div>
 
               <form className="chat-form" onSubmit={send}>
+                <div className="emoji-wrap" ref={emojiRef}>
+                  {showEmoji && (
+                    <div className="emoji-panel">
+                      {EMOJIS.map((emoji) => (
+                        <button key={emoji} type="button" onClick={() => addEmoji(emoji)}>
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    className={`icon-btn emoji-btn ${showEmoji ? 'on' : ''}`}
+                    onClick={() => setShowEmoji((v) => !v)}
+                    title="ইমোজি"
+                    aria-label="ইমোজি"
+                  >
+                    <Icon name="emoji" />
+                  </button>
+                </div>
                 <input
+                  ref={inputRef}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="বার্তা লিখুন…"
