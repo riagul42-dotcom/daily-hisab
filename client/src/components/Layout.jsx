@@ -12,6 +12,7 @@ const NAV = [
   { to: '/expenses', label: 'খরচের তালিকা', icon: 'receipt' },
   { to: '/incomes', label: 'আয়ের তালিকা', icon: 'money' },
   { to: '/reports', label: 'রিপোর্ট', icon: 'chart' },
+  { to: '/meals', label: 'মিল হিসাব', icon: 'meal' },
   { to: '/messages', label: 'মেসেঞ্জার', icon: 'chat' },
 ];
 const ADMIN_NAV = { to: '/users', label: 'ব্যবহারকারী', icon: 'users' };
@@ -22,6 +23,7 @@ const TITLES = {
   '/expenses': 'খরচের তালিকা',
   '/incomes': 'আয়ের তালিকা',
   '/reports': 'রিপোর্ট',
+  '/meals': 'মিল হিসাব',
   '/messages': 'মেসেঞ্জার',
   '/users': 'ব্যবহারকারী ব্যবস্থাপনা',
   '/create-user': 'নতুন আইডি খুলুন',

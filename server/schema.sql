@@ -94,6 +94,22 @@ CREATE TABLE IF NOT EXISTS message_reactions (
 
 CREATE INDEX IF NOT EXISTS idx_reactions_message ON message_reactions (message_id, is_group);
 
+CREATE TABLE IF NOT EXISTS meal_entries (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  entry_date DATE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, entry_date)
+);
+
+CREATE INDEX IF NOT EXISTS idx_meal_entries_date ON meal_entries (entry_date);
+
+CREATE TABLE IF NOT EXISTS meal_months (
+  ym TEXT PRIMARY KEY,
+  total_expense NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (total_expense >= 0),
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE OR REPLACE VIEW expenses_detailed AS
 SELECT
   e.id,

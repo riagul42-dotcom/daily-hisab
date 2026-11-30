@@ -118,6 +118,10 @@ export function Icon({ name, size = 20 }) {
       return (
         <svg {...common}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="M21 16l-5-5-9 9" /></svg>
       );
+    case 'meal':
+      return (
+        <svg {...common}><path d="M4 15a8 8 0 0 1 16 0" /><path d="M2 15h20" /><path d="M3.5 19h17" /><path d="M12 7V5.5" /><circle cx="12" cy="4.2" r="1.1" /></svg>
+      );
     default:
       return null;
   }
