@@ -1180,6 +1180,35 @@ tbody tr:hover {
   padding: 22px;
 }
 
+.password-mask {
+  display: inline-block;
+  min-width: 84px;
+  color: var(--muted);
+  letter-spacing: 3px;
+  font-weight: 700;
+}
+
+.password-edit-row {
+  display: flex;
+  gap: 8px;
+}
+
+.password-edit-row input {
+  flex: 1;
+}
+
+.modal-form {
+  display: grid;
+  gap: 14px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
