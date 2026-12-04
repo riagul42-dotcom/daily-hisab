@@ -18,6 +18,10 @@
   --blue: #0284c7;
   --shadow: 0 1px 2px rgba(6, 60, 36, 0.05), 0 12px 30px -18px rgba(6, 60, 36, 0.28);
   --radius: 16px;
+  --glass: rgba(255, 255, 255, 0.82);
+  --shadow-sm: 0 4px 12px rgba(6, 60, 36, 0.08);
+  --shadow-md: 0 14px 32px -18px rgba(6, 60, 36, 0.38);
+  --shadow-lg: 0 24px 55px -28px rgba(6, 60, 36, 0.48);
 }
 
 * {
@@ -34,9 +38,10 @@ body {
   margin: 0;
   font-family: 'Noto Sans Bengali', 'Hind Siliguri', 'Segoe UI', sans-serif;
   background:
-    radial-gradient(1100px 520px at 108% -8%, rgba(16, 185, 129, 0.12), transparent 62%),
-    radial-gradient(900px 480px at -8% 2%, rgba(13, 148, 136, 0.10), transparent 58%),
-    var(--bg);
+    radial-gradient(900px 520px at 100% -10%, rgba(16, 185, 129, 0.18), transparent 62%),
+    radial-gradient(760px 460px at -12% 8%, rgba(14, 165, 233, 0.10), transparent 60%),
+    radial-gradient(520px 520px at 75% 100%, rgba(245, 158, 11, 0.06), transparent 70%),
+    linear-gradient(145deg, #edf8f2 0%, #f7fcfa 48%, #edf6f2 100%);
   color: var(--ink);
   font-size: 15px;
   line-height: 1.55;
@@ -192,7 +197,7 @@ input, select, textarea, button {
   background: linear-gradient(180deg, #ffffff 0%, #fbfffd 100%);
   border: 1px solid #e2f1e9;
   border-radius: 20px;
-  box-shadow: 0 2px 4px rgba(6, 60, 36, 0.04), 0 24px 50px -28px rgba(6, 60, 36, 0.35);
+  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   padding: 36px 32px;
   display: grid;
   gap: 16px;
@@ -229,6 +234,7 @@ input, select, textarea, button {
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
   font-size: 15px;
+  box-shadow: inset 0 1px 2px rgba(6, 60, 36, 0.04), 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 .field input:focus,
@@ -254,7 +260,7 @@ input, select, textarea, button {
   font-weight: 600;
   font-size: 14.5px;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, transform 0.05s;
+  transition: background 0.15s, border-color 0.15s, transform 0.12s, box-shadow 0.15s;
   text-decoration: none !important;
   white-space: nowrap;
 }
@@ -266,12 +272,13 @@ input, select, textarea, button {
 .btn.primary {
   background: linear-gradient(135deg, var(--green-600), var(--teal-600));
   color: #fff;
-  box-shadow: 0 10px 22px -10px rgba(5, 150, 105, 0.65);
+  box-shadow: 0 12px 24px -12px rgba(5, 150, 105, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .btn.primary:hover {
   background: linear-gradient(135deg, var(--green-700), #0f766e);
-  box-shadow: 0 12px 26px -10px rgba(5, 150, 105, 0.7);
+  box-shadow: 0 16px 28px -14px rgba(5, 150, 105, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transform: translateY(-2px);
 }
 
 .btn.primary:disabled {
@@ -375,11 +382,14 @@ input, select, textarea, button {
   position: fixed;
   inset: 0 auto 0 0;
   width: 258px;
-  background: linear-gradient(180deg, #ffffff 0%, #f4fcf8 100%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(238, 251, 245, 0.98)),
+    #fff;
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   z-index: 40;
+  box-shadow: 12px 0 36px -34px rgba(6, 60, 36, 0.75);
 }
 
 .sidebar-brand {
@@ -425,20 +435,22 @@ input, select, textarea, button {
   color: #33503f;
   font-weight: 500;
   font-size: 14.5px;
-  transition: background 0.15s, color 0.15s;
+  transition: background 0.15s, color 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 .nav-item:hover {
   background: var(--green-50);
   color: var(--green-700);
   text-decoration: none;
+  transform: translateX(3px);
 }
 
 .nav-item.active {
   background: linear-gradient(135deg, var(--green-600), var(--teal-600));
   color: #fff;
   font-weight: 600;
-  box-shadow: 0 8px 20px -10px rgba(5, 150, 105, 0.65);
+  box-shadow: 0 10px 22px -12px rgba(5, 150, 105, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transform: translateX(2px);
 }
 
 .sidebar-footer {
@@ -557,8 +569,9 @@ input, select, textarea, button {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 10px 26px -24px rgba(6, 60, 36, 0.72);
   border-bottom: 1px solid var(--line);
   padding: 14px 26px;
   display: flex;
@@ -630,6 +643,7 @@ input, select, textarea, button {
   border-radius: 11px;
   padding: 3px;
   gap: 2px;
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .dash-controls {
@@ -704,7 +718,7 @@ input, select, textarea, button {
   background: linear-gradient(135deg, var(--green-600), var(--teal-600));
   color: #fff;
   font-weight: 600;
-  box-shadow: 0 6px 14px -8px rgba(5, 150, 105, 0.6);
+  box-shadow: 0 8px 16px -9px rgba(5, 150, 105, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 /* ---------- Cards / stats ---------- */
@@ -715,20 +729,22 @@ input, select, textarea, button {
 }
 
 .stat-card {
-  background: linear-gradient(165deg, #ffffff 0%, #f7fdfa 100%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(246, 253, 249, 0.92));
   border: 1px solid #e6f3ec;
   border-radius: var(--radius);
   padding: 18px;
   display: flex;
   gap: 14px;
   align-items: flex-start;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transform-style: preserve-3d;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .stat-card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(6, 60, 36, 0.05), 0 16px 34px -18px rgba(6, 60, 36, 0.32);
+  transform: translateY(-4px) perspective(900px) rotateX(1deg);
+  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 
 .stat-icon {
@@ -739,6 +755,7 @@ input, select, textarea, button {
   align-items: center;
   justify-content: center;
   flex: none;
+  box-shadow: 0 8px 18px -10px rgba(6, 60, 36, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
 .tone-green .stat-icon {
@@ -803,11 +820,17 @@ input, select, textarea, button {
 }
 
 .card {
-  background: linear-gradient(180deg, #ffffff 0%, #fcfefc 100%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.97), rgba(249, 254, 251, 0.94));
   border: 1px solid #e6f3ec;
   border-radius: var(--radius);
   padding: 20px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.card:hover {
+  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 
 .card-head {
@@ -872,10 +895,12 @@ thead th {
   font-size: 12.5px;
   font-weight: 600;
   color: #40614f;
-  background: linear-gradient(180deg, var(--green-50), #f6fdf9);
+  background:
+    linear-gradient(180deg, rgba(236, 253, 245, 0.96), rgba(242, 250, 246, 0.98));
   border-bottom: 1px solid #d9efe2;
   padding: 10px 12px;
   white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 tbody td {
@@ -889,7 +914,8 @@ tbody tr:last-child td {
 }
 
 tbody tr:hover {
-  background: #fafdfb;
+  background: linear-gradient(90deg, #f7fcf9, #fbfefc);
+  box-shadow: inset 3px 0 0 rgba(16, 185, 129, 0.25);
 }
 
 .right {
@@ -1053,13 +1079,15 @@ tbody tr:hover {
 }
 
 .modal {
-  background: var(--white);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(248, 253, 250, 0.96));
   border-radius: 18px;
   width: 100%;
   max-width: 520px;
   max-height: 92vh;
   overflow: auto;
-  box-shadow: 0 30px 60px -20px rgba(9, 30, 18, 0.45);
+  box-shadow: 0 34px 70px -24px rgba(9, 30, 18, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(208, 232, 218, 0.9);
 }
 
 .modal.wide {
@@ -1160,10 +1188,12 @@ tbody tr:hover {
 }
 
 .report-stat {
-  background: var(--green-50);
+  background:
+    linear-gradient(145deg, rgba(236, 253, 245, 0.96), rgba(248, 253, 250, 0.94));
   border: 1px solid var(--green-200);
   border-radius: 12px;
   padding: 12px 14px;
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .report-stat-label {
