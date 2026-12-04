@@ -16,12 +16,14 @@ export default function Reports() {
   const { user } = useAuth();
   const now = new Date();
   const [mode, setMode] = useState('month');
+  const [day, setDay] = useState(todayISO());
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [customFrom, setCustomFrom] = useState(firstOfMonthISO());
   const [customTo, setCustomTo] = useState(todayISO());
   const [scope, setScope] = useState('');
   const [summary, setSummary] = useState(null);
+  const [mealSummary, setMealSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState(false);
@@ -46,6 +48,9 @@ export default function Reports() {
   }, []);
 
   const range = useMemo(() => {
+    if (mode === 'day') {
+      return { from: day, to: day, label: fmtDate(day) };
+    }
     if (mode === 'month') {
       return {
         from: `${year}-${pad(month)}-01`,
@@ -65,8 +70,15 @@ export default function Reports() {
     setError('');
     const params = new URLSearchParams({ from: range.from, to: range.to });
     if (scope) params.set('scope', scope);
-    api(`/reports/summary?${params.toString()}`)
-      .then((d) => alive && setSummary(d))
+    Promise.all([
+      api(`/reports/summary?${params.toString()}`),
+      api(`/meals?from=${range.from}&to=${range.to}`),
+    ])
+      .then(([summaryData, mealData]) => {
+        if (!alive) return;
+        setSummary(summaryData);
+        setMealSummary(mealData);
+      })
       .catch((err) => alive && setError(err.message))
       .finally(() => alive && setLoading(false));
     return () => {
@@ -78,17 +90,21 @@ export default function Reports() {
     ? `${BN_MONTHS[month - 1]} ${bnDigits(year)}`
     : mode === 'year'
       ? `${bnDigits(year)} সাল`
-      : `${fmtDate(customFrom)} — ${fmtDate(customTo)}`;
+      : mode === 'day'
+        ? fmtDate(day)
+        : `${fmtDate(customFrom)} — ${fmtDate(customTo)}`;
 
   const fileTag = mode === 'month'
     ? `${year}-${pad(month)}`
     : mode === 'year'
       ? String(year)
-      : `${customFrom}_${customTo}`;
+      : mode === 'day'
+        ? day
+        : `${customFrom}_${customTo}`;
 
   const rowsForPeriod = useMemo(() => {
     if (!summary) return [];
-    if (mode === 'month') {
+    if (mode === 'month' || mode === 'day') {
       return summary.byDay.map((d) => ({ key: d.date, label: fmtDate(d.date), total: d.total, count: d.count }));
     }
     return summary.byMonth.map((m) => ({ key: m.month, label: monthLabel(m.month), total: m.total, count: m.count }));
@@ -134,7 +150,7 @@ export default function Reports() {
     if (!summary) return;
     const aoa = [
       ['Daily Hisab — দৈনিক বাজার হিসাব'],
-      ['রিপোর্ট', mode === 'month' ? 'মাসিক' : mode === 'year' ? 'বার্ষিক' : 'কাস্টম'],
+      ['রিপোর্ট', mode === 'day' ? 'দৈনিক' : mode === 'month' ? 'মাসিক' : mode === 'year' ? 'বার্ষিক' : 'কাস্টম'],
       ['সময়কাল', label],
       ['তৈরি', fmtDateTime(new Date().toISOString())],
       [],
@@ -142,6 +158,20 @@ export default function Reports() {
       ['মোট আয় (৳)', Math.round((summary.incomeTotal || 0) * 100) / 100],
       ['বর্তমান ব্যালেন্স (৳)', Math.round((summary.balance || 0) * 100) / 100],
       ['রেকর্ড সংখ্যা', summary.count],
+      [],
+      ['মিল হিসাব'],
+      ['মোট মিল', mealSummary ? mealSummary.totalDays : 0],
+      ['মিল খরচ (৳)', mealSummary ? mealSummary.totalExpense : 0],
+      ['মিল রেট (৳)', mealSummary ? mealSummary.rate : 0],
+      [],
+      ['সদস্য', 'মিল', 'বিল (৳)', 'জমা (৳)', 'মিলের টাকা (৳)'],
+      ...(mealSummary?.members || []).map((m) => [
+        m.name,
+        m.days,
+        Math.round((m.bill || 0) * 100) / 100,
+        Math.round((m.paid || 0) * 100) / 100,
+        Math.round((m.due || 0) * 100) / 100,
+      ]),
       [],
       ['ক্যাটাগরি', 'রেকর্ড', 'মোট (৳)'],
       ...summary.byCategory.map((c) => [c.category, c.count, Math.round(c.total * 100) / 100]),
@@ -168,14 +198,21 @@ export default function Reports() {
       <div className="card no-print">
         <div className="filter-bar">
           <div className="seg">
-            {[['month', 'মাসিক'], ['year', 'বার্ষিক'], ['custom', 'কাস্টম']].map(([v, t]) => (
+            {[['day', 'তারিখ'], ['month', 'মাসিক'], ['year', 'বার্ষিক'], ['custom', 'কাস্টম']].map(([v, t]) => (
               <button key={v} className={`seg-btn ${mode === v ? 'active' : ''}`} onClick={() => setMode(v)}>
                 {t}
               </button>
             ))}
           </div>
 
-          {mode !== 'custom' && (
+          {mode === 'day' && (
+            <label className="field compact">
+              <span>তারিখ</span>
+              <input type="date" value={day} max={todayISO()} onChange={(e) => setDay(e.target.value || todayISO())} />
+            </label>
+          )}
+
+          {mode !== 'custom' && mode !== 'day' && (
             <label className="field compact">
               <span>বছর</span>
               <select value={year} onChange={(e) => setYear(Number(e.target.value))}>
@@ -234,7 +271,7 @@ export default function Reports() {
             <div>
               <div className="report-brand">Daily Hisab</div>
               <div className="report-title">
-                {mode === 'month' ? 'মাসিক' : mode === 'year' ? 'বার্ষিক' : 'কাস্টম'} খরচ রিপোর্ট — {label}
+                {mode === 'day' ? 'দৈনিক' : mode === 'month' ? 'মাসিক' : mode === 'year' ? 'বার্ষিক' : 'কাস্টম'} খরচ ও মিল রিপোর্ট — {label}
               </div>
             </div>
             <div className="report-meta">
@@ -315,13 +352,67 @@ export default function Reports() {
             </div>
           )}
 
+          {mealSummary && (
+            <div className="report-section">
+              <h4>মিল হিসাব</h4>
+              <div className="report-stats meal-report-stats">
+                <div className="report-stat">
+                  <div className="report-stat-label">মোট মিল</div>
+                  <div className="report-stat-value">{bnDigits(mealSummary.totalDays)} দিন</div>
+                </div>
+                <div className="report-stat">
+                  <div className="report-stat-label">মিল খরচ</div>
+                  <div className="report-stat-value">{fmtTK(mealSummary.totalExpense)}</div>
+                </div>
+                <div className="report-stat">
+                  <div className="report-stat-label">মিল রেট</div>
+                  <div className="report-stat-value">{fmtTK(mealSummary.rate)}</div>
+                </div>
+                <div className="report-stat">
+                  <div className="report-stat-label">মোট জমা</div>
+                  <div className="report-stat-value">{fmtTK(mealSummary.members.reduce((sum, m) => sum + (m.paid || 0), 0))}</div>
+                </div>
+                <div className="report-stat">
+                  <div className="report-stat-label">মোট মিলের টাকা</div>
+                  <div className="report-stat-value">{fmtTK(mealSummary.members.reduce((sum, m) => sum + (m.due || 0), 0))}</div>
+                </div>
+              </div>
+              {mealSummary.members.length > 0 && (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>সদস্য</th>
+                        <th className="right">মিল</th>
+                        <th className="right">বিল</th>
+                        <th className="right">জমা</th>
+                        <th className="right">মিলের টাকা</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {mealSummary.members.map((m) => (
+                        <tr key={`meal-${m.id}`}>
+                          <td>{m.name}</td>
+                          <td className="right">{bnDigits(m.days)} দিন</td>
+                          <td className="right strong">{fmtTK(m.bill || 0)}</td>
+                          <td className="right strong">{fmtTK(m.paid || 0)}</td>
+                          <td className="right strong">{fmtTK(m.due || 0)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
           {rowsForPeriod.length > 0 && (
             <div className="report-section">
-              <h4>{mode === 'month' ? 'দৈনিক খরচ' : 'মাস অনুযায়ী খরচ'}</h4>
+              <h4>{mode === 'month' || mode === 'day' ? 'দৈনিক খরচ' : 'মাস অনুযায়ী খরচ'}</h4>
               <div className="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>{mode === 'month' ? 'তারিখ' : 'মাস'}</th><th className="right">রেকর্ড</th><th className="right">মোট</th></tr>
+                    <tr><th>{mode === 'month' || mode === 'day' ? 'তারিখ' : 'মাস'}</th><th className="right">রেকর্ড</th><th className="right">মোট</th></tr>
                   </thead>
                   <tbody>
                     {rowsForPeriod.map((r) => (
