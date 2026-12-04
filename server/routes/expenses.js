@@ -44,7 +44,7 @@ function parseExpense(body) {
   }
   if (!isDate(expenseDate)) return { error: 'তারিখ সঠিকভাবে দিন' };
 
-  const total = Math.round(quantity * unitPrice * 100) / 100;
+  const total = Math.round(unitPrice * 100) / 100;
   return {
     value: { scope, category, itemName, unit, quantity, unitPrice, expenseDate, note, total },
   };

@@ -128,7 +128,7 @@ function ExpenseForm({ initial, onSaved, onCancel }) {
   const allowBulk = !isEdit;
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const setValue = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
-  const total = (Number(form.quantity) || 0) * (Number(form.unit_price) || 0);
+  const total = Number(form.unit_price) || 0;
 
   const updateRow = (index, key) => (e) => {
     const value = e.target.value;
@@ -142,7 +142,7 @@ function ExpenseForm({ initial, onSaved, onCancel }) {
     setRows((list) => (list.length > 1 ? list.filter((_, i) => i !== index) : list));
   };
   const bulkTotal = rows.reduce(
-    (sum, row) => sum + (Number(row.quantity) || 0) * (Number(row.unit_price) || 0),
+    (sum, row) => sum + (Number(row.unit_price) || 0),
     0
   );
 
@@ -238,7 +238,7 @@ function ExpenseForm({ initial, onSaved, onCancel }) {
 
           <div className="bulk-rows span-2">
             {rows.map((row, index) => {
-              const rowTotal = (Number(row.quantity) || 0) * (Number(row.unit_price) || 0);
+              const rowTotal = Number(row.unit_price) || 0;
               return (
                 <div className="bulk-row" key={index}>
                   <label className="field">
