@@ -42,6 +42,15 @@ export default function Dashboard() {
   const [yearData, setYearData] = useState({ total: 0, count: 0, incomeTotal: 0 });
   const [monthly, setMonthly] = useState([]);
   const [recent, setRecent] = useState([]);
+  const [meal, setMeal] = useState({
+    month: '',
+    totalExpense: 0,
+    totalDays: 0,
+    rate: 0,
+    memberCount: 0,
+    members: [],
+  });
+  const [mealLoading, setMealLoading] = useState(true);
   const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
@@ -121,6 +130,24 @@ export default function Dashboard() {
       alive = false;
     };
   }, [scopeQuery, range.from, range.to, yearFrom, yearTo, refreshTick]);
+
+  const mealMonth = range.to.slice(0, 7);
+
+  useEffect(() => {
+    let alive = true;
+    setMealLoading(true);
+    api(`/meals?month=${mealMonth}`)
+      .then((data) => {
+        if (alive) setMeal(data);
+      })
+      .catch(() => {
+        if (alive) setMeal({ month: mealMonth, totalExpense: 0, totalDays: 0, rate: 0, memberCount: 0, members: [] });
+      })
+      .finally(() => alive && setMealLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [mealMonth, refreshTick]);
 
   const pieData = (period.byCategory || []).map((c) => ({ name: c.category, value: Math.round(c.total) }));
 
@@ -358,6 +385,71 @@ export default function Dashboard() {
               </tbody>
             </table>
           </div>
+        )}
+      </div>
+
+      <div className="card dashboard-meal-card">
+        <div className="card-head">
+          <h3>মিল হিসাব — {monthLabel(meal.month || mealMonth)}</h3>
+          <Link className="link" to="/meals">মিল হিসাব দেখুন</Link>
+        </div>
+        {mealLoading ? (
+          <div className="empty">লোড হচ্ছে…</div>
+        ) : (
+          <>
+            <div className="dashboard-meal-summary">
+              <div>
+                <span className="muted">মোট মিল</span>
+                <strong>{bnDigits(meal.totalDays)} দিন</strong>
+              </div>
+              <div>
+                <span className="muted">মাসের মিল খরচ</span>
+                <strong>{fmtTK(meal.totalExpense)}</strong>
+              </div>
+              <div>
+                <span className="muted">মিল রেট</span>
+                <strong>{fmtTK(meal.rate)}</strong>
+              </div>
+              <div>
+                <span className="muted">আপনার বিল</span>
+                <strong>{fmtTK(meal.myBill || 0)}</strong>
+              </div>
+            </div>
+            {meal.members.length === 0 ? (
+              <div className="empty">এই মাসে কোনো মিল হিসাব নেই</div>
+            ) : (
+              <div className="table-wrap">
+                <table className="meal-table">
+                  <thead>
+                    <tr>
+                      <th>সদস্য</th>
+                      <th className="right">মিল</th>
+                      <th className="right">বিল</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {meal.members.map((member) => (
+                      <tr key={member.id} className={member.id === user?.id ? 'me' : ''}>
+                        <td>
+                          <span className="meal-name">{member.name}</span>
+                          {member.id === user?.id && <span className="meal-you">আমি</span>}
+                        </td>
+                        <td className="right nowrap strong">{bnDigits(member.days)} দিন</td>
+                        <td className="right nowrap strong meal-bill">{fmtTK(member.bill || 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td className="strong">মোট</td>
+                      <td className="right strong">{bnDigits(meal.totalDays)} দিন</td>
+                      <td className="right strong">{fmtTK(meal.totalExpense)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

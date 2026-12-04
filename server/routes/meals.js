@@ -24,8 +24,28 @@ function currentYm() {
 router.get('/', async (req, res, next) => {
   try {
     const month = String(req.query.month || currentYm());
-    if (!MONTH_RE.test(month)) return res.status(400).json({ error: 'মাস সঠিক নয়' });
-    const { start, end } = monthBounds(month);
+    const hasRange = Boolean(req.query.from || req.query.to);
+    let start;
+    let end;
+    let responseMonth = month;
+
+    if (hasRange) {
+      const from = String(req.query.from || '');
+      const to = String(req.query.to || '');
+      if (!DATE_RE.test(from) || !DATE_RE.test(to)) return res.status(400).json({ error: 'তারিখ সঠিক নয়' });
+      if (from > to) return res.status(400).json({ error: 'শুরুর তারিখ শেষ তারিখের পরে হতে পারে না' });
+      start = from;
+      const toDate = new Date(`${to}T00:00:00`);
+      toDate.setDate(toDate.getDate() + 1);
+      end = `${toDate.getFullYear()}-${String(toDate.getMonth() + 1).padStart(2, '0')}-${String(toDate.getDate()).padStart(2, '0')}`;
+      responseMonth = to.slice(0, 7);
+    } else {
+      if (!MONTH_RE.test(month)) return res.status(400).json({ error: 'মাস সঠিক নয়' });
+      const bounds = monthBounds(month);
+      start = bounds.start;
+      end = bounds.end;
+      responseMonth = month;
+    }
 
     const { rows: users } = await pool.query(
       "SELECT id, name, role FROM users WHERE status = 'active' ORDER BY name ASC"
@@ -34,9 +54,11 @@ router.get('/', async (req, res, next) => {
       "SELECT user_id, to_char(entry_date, 'YYYY-MM-DD') AS entry_date FROM meal_entries WHERE entry_date >= $1 AND entry_date < $2 ORDER BY entry_date ASC",
       [start, end]
     );
-    const { rows: monthRows } = await pool.query(
-      'SELECT total_expense FROM meal_months WHERE ym = $1',
-      [month]
+    const { rows: expenseRows } = await pool.query(
+      `SELECT coalesce(sum(total), 0)::float AS total
+       FROM expenses
+       WHERE expense_date >= $1 AND expense_date < $2`,
+      [start, end]
     );
 
     const byUser = new Map();
@@ -45,7 +67,7 @@ router.get('/', async (req, res, next) => {
       byUser.get(e.user_id).push(String(e.entry_date).slice(0, 10));
     }
 
-    const totalExpense = Number(monthRows[0]?.total_expense || 0);
+    const totalExpense = Number(expenseRows[0]?.total || 0);
     const members = users.map((u) => {
       const dates = byUser.get(u.id) || [];
       return { id: u.id, name: u.name, role: u.role, days: dates.length, dates };
@@ -56,7 +78,7 @@ router.get('/', async (req, res, next) => {
 
     const mine = members.find((m) => m.id === req.user.id);
     res.json({
-      month,
+      month: responseMonth,
       totalExpense,
       totalDays,
       rate,
