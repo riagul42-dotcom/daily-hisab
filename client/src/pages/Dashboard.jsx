@@ -7,6 +7,7 @@ import {
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import StatCard from '../components/StatCard.jsx';
+import Modal from '../components/Modal.jsx';
 import { SCOPE_LABELS } from '../constants.js';
 import {
   bnDigits, fmtDate, fmtTK, monthLabel, monthShort, toISO, todayISO,
@@ -52,6 +53,9 @@ export default function Dashboard() {
   });
   const [mealLoading, setMealLoading] = useState(true);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [balanceModal, setBalanceModal] = useState(false);
+  const [balanceInput, setBalanceInput] = useState('');
+  const [savingBalance, setSavingBalance] = useState(false);
 
   useEffect(() => {
     const bump = () => {
@@ -173,6 +177,34 @@ export default function Dashboard() {
     (acc, m) => ({ total: acc.total + m.total, count: acc.count + m.count }),
     { total: 0, count: 0 }
   );
+
+  const openBalanceEditor = () => {
+    setBalanceInput(period.balance == null ? '' : String(period.balance));
+    setBalanceModal(true);
+  };
+
+  const saveBalance = async (e) => {
+    e.preventDefault();
+    const balance = Number(balanceInput);
+    if (!Number.isFinite(balance)) {
+      setError('ব্যালেন্সের টাকার পরিমাণ সঠিকভাবে দিন');
+      return;
+    }
+    setSavingBalance(true);
+    setError('');
+    try {
+      const data = await api('/reports/balance', {
+        method: 'PATCH',
+        body: JSON.stringify({ balance }),
+      });
+      setPeriod((current) => ({ ...current, balance: data.balance }));
+      setBalanceModal(false);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingBalance(false);
+    }
+  };
 
   return (
     <div className="page">
@@ -304,9 +336,11 @@ export default function Dashboard() {
         <StatCard
           label="বর্তমান ব্যালেন্স"
           value={loading ? '—' : fmtTK(period.balance)}
-          hint="সর্বমোট আয় − সর্বমোট খরচ"
+          hint={period.balanceOverride ? 'এডমিন নির্ধারিত ব্যালেন্স' : 'সর্বমোট আয় − সর্বমোট খরচ'}
           icon="chart"
           tone={period.balance < 0 ? 'red' : 'green'}
+          actionLabel={user?.role === 'superadmin' ? 'এডিট ব্যালেন্স' : undefined}
+          onAction={openBalanceEditor}
         />
       </div>
 
@@ -459,6 +493,32 @@ export default function Dashboard() {
           </>
         )}
       </div>
+
+      {balanceModal && (
+        <Modal title="বর্তমান ব্যালেন্স এডিট" onClose={() => setBalanceModal(false)}>
+          <form onSubmit={saveBalance} className="modal-form">
+            <label className="field">
+              <span>ব্যালেন্স (৳)</span>
+              <input
+                type="number"
+                step="0.01"
+                value={balanceInput}
+                onChange={(e) => setBalanceInput(e.target.value)}
+                placeholder="0"
+                required
+              />
+            </label>
+            <div className="modal-actions">
+              <button type="button" className="btn ghost" onClick={() => setBalanceModal(false)}>
+                বাতিল
+              </button>
+              <button type="submit" className="btn primary" disabled={savingBalance}>
+                {savingBalance ? 'সংরক্ষণ হচ্ছে…' : 'ব্যালেন্স সংরক্ষণ'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

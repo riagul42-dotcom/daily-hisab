@@ -1,6 +1,6 @@
 const express = require('express');
 const { pool } = require('../db');
-const { authenticate } = require('../auth');
+const { authenticate, requireRole } = require('../auth');
 
 const router = express.Router();
 
@@ -127,6 +127,9 @@ router.get('/summary', authenticate, async (req, res, next) => {
       `SELECT coalesce(sum(i.amount), 0)::float AS total FROM incomes i ${incomeAll.whereSql}`,
       incomeAll.values
     );
+    const balanceSettingPromise = pool.query(
+      `SELECT value::float AS value FROM app_settings WHERE key = 'current_balance' LIMIT 1`
+    );
     const byUserPromise = pool.query(
       `SELECT e.user_id, u.name AS user_name, sum(e.total)::float AS total, count(*)::int AS count
        FROM expenses e JOIN users u ON u.id = e.user_id ${whereSql}
@@ -134,10 +137,14 @@ router.get('/summary', authenticate, async (req, res, next) => {
       values
     );
 
-    const [totals, byCategory, byScope, byMonth, byDay, byUser, incomeTotals, incomeByCategory, expenseAllTotals, incomeAllTotals] = await Promise.all([
+    const [totals, byCategory, byScope, byMonth, byDay, byUser, incomeTotals, incomeByCategory, expenseAllTotals, incomeAllTotals, balanceSetting] = await Promise.all([
       totalsPromise, byCategoryPromise, byScopePromise, byMonthPromise, byDayPromise, byUserPromise,
-      incomeTotalsPromise, incomeByCategoryPromise, expenseAllPromise, incomeAllPromise,
+      incomeTotalsPromise, incomeByCategoryPromise, expenseAllPromise, incomeAllPromise, balanceSettingPromise,
     ]);
+    const calculatedBalance = Math.round((incomeAllTotals.rows[0].total - expenseAllTotals.rows[0].total) * 100) / 100;
+    const currentBalance = balanceSetting.rows[0]
+      ? Number(balanceSetting.rows[0].value)
+      : calculatedBalance;
     const days = byDay.rows.length;
     res.json({
       total: totals.rows[0].total,
@@ -147,7 +154,9 @@ router.get('/summary', authenticate, async (req, res, next) => {
       incomeTotal: incomeTotals.rows[0].total,
       incomeCount: incomeTotals.rows[0].count,
       incomeByCategory: incomeByCategory.rows,
-      balance: Math.round((incomeAllTotals.rows[0].total - expenseAllTotals.rows[0].total) * 100) / 100,
+      balance: currentBalance,
+      balanceCalculated: calculatedBalance,
+      balanceOverride: Boolean(balanceSetting.rows[0]),
       byCategory: byCategory.rows,
       byScope: byScope.rows,
       byMonth: byMonth.rows,
@@ -155,6 +164,29 @@ router.get('/summary', authenticate, async (req, res, next) => {
       byUser: byUser.rows,
       nextIndex,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/balance', authenticate, requireRole('superadmin'), async (req, res, next) => {
+  try {
+    const raw = req.body && req.body.balance;
+    const balance = Number(raw);
+    if (!Number.isFinite(balance) || Math.abs(balance) > 999999999999) {
+      return res.status(400).json({ error: 'ব্যালেন্সের টাকার পরিমাণ সঠিক নয়' });
+    }
+    const rounded = Math.round(balance * 100) / 100;
+    await pool.query(
+      `INSERT INTO app_settings (key, value, updated_by, updated_at)
+       VALUES ('current_balance', $1, $2, now())
+       ON CONFLICT (key) DO UPDATE
+       SET value = EXCLUDED.value,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = now()`,
+      [rounded, req.user.id]
+    );
+    res.json({ balance: rounded });
   } catch (err) {
     next(err);
   }
