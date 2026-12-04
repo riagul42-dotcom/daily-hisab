@@ -21,6 +21,10 @@ export default function Users() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [adding, setAdding] = useState(false);
+  const [passwordTarget, setPasswordTarget] = useState(null);
+  const [passwordValue, setPasswordValue] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,13 +57,35 @@ export default function Users() {
   };
 
   const resetPassword = async (u) => {
-    const pw = window.prompt(`"${u.name}"-এর জন্য নতুন পাসওয়ার্ড দিন (কমপক্ষে ৮ অক্ষর):`);
-    if (!pw) return;
-    if (pw.length < 8) {
+    setPasswordTarget(u);
+    setPasswordValue('');
+    setPasswordVisible(false);
+  };
+
+  const savePassword = async (e) => {
+    e.preventDefault();
+    if (!passwordTarget) return;
+    if (passwordValue.length < 8) {
       setError('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে');
       return;
     }
-    await patch(u.id, { password: pw }, 'পাসওয়ার্ড পরিবর্তন হয়েছে');
+    setSavingPassword(true);
+    setError('');
+    try {
+      await api(`/users/${passwordTarget.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ password: passwordValue }),
+      });
+      setNotice('পাসওয়ার্ড পরিবর্তন হয়েছে');
+      setPasswordTarget(null);
+      setPasswordValue('');
+      setTimeout(() => setNotice(''), 3000);
+      load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   return (
@@ -87,6 +113,7 @@ export default function Users() {
                 <tr>
                   <th>নাম</th>
                   <th>ইমেইল</th>
+                  <th>পাসওয়ার্ড</th>
                   <th>ভূমিকা</th>
                   <th>ধরন</th>
                   <th>স্ট্যাটাস</th>
@@ -110,6 +137,11 @@ export default function Users() {
                         </div>
                       </td>
                       <td className="muted">{u.email}</td>
+                      <td>
+                        <span className="password-mask" title="বর্তমান পাসওয়ার্ড সুরক্ষার কারণে লুকানো">
+                          ••••••••
+                        </span>
+                      </td>
                       <td>
                         <select
                           value={u.role}
@@ -177,6 +209,44 @@ export default function Users() {
               load();
             }}
           />
+        </Modal>
+      )}
+
+      {passwordTarget && (
+        <Modal title={`${passwordTarget.name}-এর পাসওয়ার্ড`} onClose={() => setPasswordTarget(null)}>
+          <form onSubmit={savePassword} className="modal-form">
+            <div className="field">
+              <span>নতুন পাসওয়ার্ড</span>
+              <div className="password-edit-row">
+                <input
+                  type={passwordVisible ? 'text' : 'password'}
+                  value={passwordValue}
+                  onChange={(e) => setPasswordValue(e.target.value)}
+                  placeholder="কমপক্ষে ৮ অক্ষর"
+                  autoComplete="new-password"
+                  required
+                />
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => setPasswordVisible((visible) => !visible)}
+                >
+                  {passwordVisible ? 'লুকান' : 'দেখুন'}
+                </button>
+              </div>
+            </div>
+            <p className="muted">
+              বর্তমান পাসওয়ার্ড সুরক্ষার কারণে প্রদর্শন করা যায় না। নতুন পাসওয়ার্ড সেট করলে সেটিই ব্যবহার হবে।
+            </p>
+            <div className="modal-actions">
+              <button type="button" className="btn ghost" onClick={() => setPasswordTarget(null)}>
+                বাতিল
+              </button>
+              <button type="submit" className="btn primary" disabled={savingPassword}>
+                {savingPassword ? 'সংরক্ষণ হচ্ছে…' : 'পাসওয়ার্ড সংরক্ষণ'}
+              </button>
+            </div>
+          </form>
         </Modal>
       )}
     </div>
