@@ -4,7 +4,7 @@ import { useAuth } from '../auth.jsx';
 import StatCard from '../components/StatCard.jsx';
 import { Icon } from '../components/Icons.jsx';
 import { ROLE_LABELS } from '../constants.js';
-import { bnDigits, fmtNum, fmtTK, monthLabel, todayISO } from '../format.js';
+import { bnDigits, fmtNum, fmtTK, fmtDate, monthLabel, todayISO } from '../format.js';
 
 const WEEKDAYS = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহ', 'শুক্র', 'শনি'];
 
@@ -25,30 +25,60 @@ export default function Meals() {
   const { user } = useAuth();
   const currentYm = todayISO().slice(0, 7);
   const today = todayISO();
+  const currentYear = new Date().getFullYear();
+  const [mode, setMode] = useState('month');
+  const [datePick, setDatePick] = useState(today);
+  const [yearPick, setYearPick] = useState(String(currentYear));
+  const [rangeFrom, setRangeFrom] = useState(`${currentYm}-01`);
+  const [rangeTo, setRangeTo] = useState(today);
   const [month, setMonth] = useState(currentYm);
   const [data, setData] = useState(() => emptyData(currentYm));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState(user?.id);
-  const [expenseInput, setExpenseInput] = useState('');
-  const [savingExpense, setSavingExpense] = useState(false);
   const [busyDay, setBusyDay] = useState('');
 
   const canManage = data.canManage;
+
+  const range = useMemo(() => {
+    if (mode === 'day') return { from: datePick, to: datePick };
+    if (mode === 'year') {
+      return {
+        from: `${yearPick}-01-01`,
+        to: Number(yearPick) === currentYear ? today : `${yearPick}-12-31`,
+      };
+    }
+    if (mode === 'range') {
+      const [from, to] = rangeFrom <= rangeTo ? [rangeFrom, rangeTo] : [rangeTo, rangeFrom];
+      return { from, to };
+    }
+    const [y, m] = month.split('-').map(Number);
+    return {
+      from: `${month}-01`,
+      to: month === currentYm ? today : new Date(y, m, 0).toISOString().slice(0, 10),
+    };
+  }, [mode, datePick, yearPick, rangeFrom, rangeTo, month, currentYm, currentYear, today]);
+
+  const periodLabel = mode === 'day'
+    ? fmtDate(datePick)
+    : mode === 'year'
+      ? `${bnDigits(Number(yearPick))} সাল`
+      : mode === 'range'
+        ? `${fmtDate(range.from)} – ${fmtDate(range.to)}`
+        : monthLabel(month);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     setError('');
     try {
-      const d = await api(`/meals?month=${month}`);
+      const d = await api(`/meals?from=${range.from}&to=${range.to}`);
       setData(d);
-      setExpenseInput(d.totalExpense ? String(d.totalExpense) : '');
     } catch (err) {
       setError(err.message);
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [month]);
+  }, [range.from, range.to]);
 
   useEffect(() => {
     load();
@@ -124,28 +154,6 @@ export default function Meals() {
     }
   };
 
-  const saveExpense = async (e) => {
-    e.preventDefault();
-    const total = Number(expenseInput);
-    if (!Number.isFinite(total) || total < 0) {
-      setError('টাকার পরিমাণ সঠিকভাবে দিন');
-      return;
-    }
-    setSavingExpense(true);
-    setError('');
-    try {
-      await api('/meals/expense', {
-        method: 'POST',
-        body: JSON.stringify({ month, total }),
-      });
-      await load(true);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSavingExpense(false);
-    }
-  };
-
   const editingOther = canManage && selectedMember.id !== user?.id;
 
   return (
@@ -156,27 +164,46 @@ export default function Meals() {
         <div>
           <h2 className="welcome">মিল হিসাব</h2>
           <p className="muted">
-            {monthLabel(month)} · মোট {fmtNum(data.totalDays)} মিল · {bnDigits(data.memberCount)} জন সদস্য
+            {periodLabel} · মোট {fmtNum(data.totalDays)} মিল · {bnDigits(data.memberCount)} জন সদস্য
           </p>
         </div>
-        <div className="meal-month-nav">
-          <button className="icon-btn" onClick={() => shiftMonth(-1)} title="আগের মাস" aria-label="আগের মাস">
-            <Icon name="back" />
-          </button>
-          <label className="meal-month-picker">
-            <Icon name="calendar" size={17} />
+        <div className="meal-range-controls">
+          <div className="seg">
+            {[['day', 'তারিখ'], ['month', 'মাস'], ['year', 'বছর'], ['range', 'সীমা']].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`seg-btn ${mode === value ? 'active' : ''}`}
+                onClick={() => setMode(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {mode === 'day' && (
+            <input type="date" value={datePick} max={today} onChange={(e) => setDatePick(e.target.value || today)} />
+          )}
+          {mode === 'month' && (
+            <input type="month" value={month} max={currentYm} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+          )}
+          {mode === 'year' && (
             <input
-              type="month"
-              value={month}
-              max={currentYm}
-              onChange={(e) => e.target.value && setMonth(e.target.value)}
+              type="number"
+              min={2000}
+              max={currentYear}
+              value={yearPick}
+              onChange={(e) => {
+                const value = Number(e.target.value);
+                if (Number.isFinite(value) && value) setYearPick(String(Math.min(currentYear, Math.max(2000, Math.round(value)))));
+              }}
             />
-          </label>
-          <button className="icon-btn meal-next" onClick={() => shiftMonth(1)} disabled={month >= currentYm} title="পরের মাস" aria-label="পরের মাস">
-            <Icon name="back" />
-          </button>
-          {month !== currentYm && (
-            <button className="btn ghost sm" onClick={() => setMonth(currentYm)}>এই মাস</button>
+          )}
+          {mode === 'range' && (
+            <>
+              <input type="date" aria-label="শুরুর তারিখ" value={rangeFrom} max={today} onChange={(e) => setRangeFrom(e.target.value || `${currentYm}-01`)} />
+              <span className="period-dash">–</span>
+              <input type="date" aria-label="শেষের তারিখ" value={rangeTo} max={today} onChange={(e) => setRangeTo(e.target.value || today)} />
+            </>
           )}
         </div>
       </div>
@@ -190,9 +217,9 @@ export default function Meals() {
           tone="green"
         />
         <StatCard
-          label="মাসের মোট খরচ"
+          label="নির্বাচিত সময়ের মোট খরচ"
           value={fmtTK(data.totalExpense)}
-          hint={canManage ? 'নিচে খরচ নির্ধারণ করুন' : 'অ্যাডমিন নির্ধারণ করেন'}
+          hint="ড্যাশবোর্ডের মাসের খরচ"
           icon="money"
           tone="amber"
         />
@@ -325,32 +352,6 @@ export default function Meals() {
               </div>
             )}
           </div>
-
-          {canManage && (
-            <div className="card meal-expense-card">
-              <div className="card-head">
-                <h3>মাসের মোট খরচ</h3>
-                <Icon name="money" size={18} />
-              </div>
-              <form className="meal-expense-form" onSubmit={saveExpense}>
-                <label className="field">
-                  <span>{monthLabel(month)}-এর মোট মিল খরচ (৳)</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={expenseInput}
-                    onChange={(e) => setExpenseInput(e.target.value)}
-                    placeholder="০.০০"
-                  />
-                </label>
-                <button className="btn primary" disabled={savingExpense}>
-                  {savingExpense ? 'সংরক্ষণ হচ্ছে…' : 'খরচ সংরক্ষণ করুন'}
-                </button>
-              </form>
-              <p className="muted meal-formula">মিল রেট = মোট খরচ ÷ মোট মিল। বিল = নিজের মিল × রেট।</p>
-            </div>
-          )}
 
           <div className="meal-note">
             <Icon name="meal" size={18} />

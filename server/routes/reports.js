@@ -66,7 +66,6 @@ router.get('/summary', authenticate, async (req, res, next) => {
     const income = buildIncomeFilters(req);
     const expenseAll = buildFilters(req, { dates: false });
     const incomeAll = buildIncomeFilters(req, { dates: false });
-
     const totalsPromise = pool.query(
       `SELECT count(*)::int AS count,
               coalesce(sum(e.total), 0)::float AS total,
@@ -128,7 +127,6 @@ router.get('/summary', authenticate, async (req, res, next) => {
       `SELECT coalesce(sum(i.amount), 0)::float AS total FROM incomes i ${incomeAll.whereSql}`,
       incomeAll.values
     );
-
     const byUserPromise = pool.query(
       `SELECT e.user_id, u.name AS user_name, sum(e.total)::float AS total, count(*)::int AS count
        FROM expenses e JOIN users u ON u.id = e.user_id ${whereSql}
@@ -140,7 +138,6 @@ router.get('/summary', authenticate, async (req, res, next) => {
       totalsPromise, byCategoryPromise, byScopePromise, byMonthPromise, byDayPromise, byUserPromise,
       incomeTotalsPromise, incomeByCategoryPromise, expenseAllPromise, incomeAllPromise,
     ]);
-
     const days = byDay.rows.length;
     res.json({
       total: totals.rows[0].total,
