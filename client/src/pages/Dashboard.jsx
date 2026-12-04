@@ -411,8 +411,8 @@ export default function Dashboard() {
                 <strong>{fmtTK(meal.rate)}</strong>
               </div>
               <div>
-                <span className="muted">আপনার বিল</span>
-                <strong>{fmtTK(meal.myBill || 0)}</strong>
+                <span className="muted">আপনার মিলের টাকা</span>
+                <strong>{fmtTK(meal.myDue || 0)}</strong>
               </div>
             </div>
             {meal.members.length === 0 ? (
@@ -425,6 +425,8 @@ export default function Dashboard() {
                       <th>সদস্য</th>
                       <th className="right">মিল</th>
                       <th className="right">বিল</th>
+                      <th className="right">জমা</th>
+                      <th className="right">মিলের টাকা</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -433,9 +435,12 @@ export default function Dashboard() {
                         <td>
                           <span className="meal-name">{member.name}</span>
                           {member.id === user?.id && <span className="meal-you">আমি</span>}
+                          <span className="meal-paid-name">জমা {fmtTK(member.paid || 0)}</span>
                         </td>
                         <td className="right nowrap strong">{bnDigits(member.days)} দিন</td>
                         <td className="right nowrap strong meal-bill">{fmtTK(member.bill || 0)}</td>
+                        <td className="right nowrap strong">{fmtTK(member.paid || 0)}</td>
+                        <td className={`right nowrap strong ${member.due < 0 ? 'meal-credit' : 'meal-due'}`}>{fmtTK(member.due || 0)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -444,6 +449,8 @@ export default function Dashboard() {
                       <td className="strong">মোট</td>
                       <td className="right strong">{bnDigits(meal.totalDays)} দিন</td>
                       <td className="right strong">{fmtTK(meal.totalExpense)}</td>
+                      <td className="right strong">{fmtTK(meal.members.reduce((sum, m) => sum + (m.paid || 0), 0))}</td>
+                      <td className="right strong">{fmtTK(meal.members.reduce((sum, m) => sum + (m.due || 0), 0))}</td>
                     </tr>
                   </tfoot>
                 </table>

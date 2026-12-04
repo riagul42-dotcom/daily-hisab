@@ -60,6 +60,13 @@ router.get('/', async (req, res, next) => {
        WHERE expense_date >= $1 AND expense_date < $2`,
       [start, end]
     );
+    const { rows: incomeRows } = await pool.query(
+      `SELECT i.user_id, coalesce(sum(i.amount), 0)::float AS paid
+       FROM incomes i
+       WHERE i.income_date >= $1 AND i.income_date < $2
+       GROUP BY i.user_id`,
+      [start, end]
+    );
 
     const byUser = new Map();
     for (const e of entries) {
@@ -68,13 +75,18 @@ router.get('/', async (req, res, next) => {
     }
 
     const totalExpense = Number(expenseRows[0]?.total || 0);
+    const paidByUser = new Map(incomeRows.map((row) => [row.user_id, Number(row.paid || 0)]));
     const members = users.map((u) => {
       const dates = byUser.get(u.id) || [];
-      return { id: u.id, name: u.name, role: u.role, days: dates.length, dates };
+      return { id: u.id, name: u.name, role: u.role, days: dates.length, dates, paid: 0, due: 0 };
     });
     const totalDays = members.reduce((sum, m) => sum + m.days, 0);
     const rate = totalDays > 0 ? totalExpense / totalDays : 0;
-    for (const m of members) m.bill = m.days * rate;
+    for (const m of members) {
+      m.bill = m.days * rate;
+      m.paid = paidByUser.get(m.id) || 0;
+      m.due = Math.round((m.bill - m.paid) * 100) / 100;
+    }
 
     const mine = members.find((m) => m.id === req.user.id);
     res.json({
@@ -86,6 +98,8 @@ router.get('/', async (req, res, next) => {
       members,
       myDays: mine ? mine.days : 0,
       myBill: mine ? mine.bill : 0,
+      myPaid: mine ? mine.paid : 0,
+      myDue: mine ? mine.due : 0,
       myDates: mine ? mine.dates : [],
       canManage: canViewAll(req.user),
     });

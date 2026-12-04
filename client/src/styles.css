@@ -2311,6 +2311,22 @@ tbody tr:hover {
   color: var(--green-700);
 }
 
+.meal-paid-name {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.meal-due {
+  color: #b45309;
+}
+
+.meal-credit {
+  color: var(--green-700);
+}
+
 .meal-expense-form {
   display: grid;
   gap: 12px;
