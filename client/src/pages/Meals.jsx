@@ -232,8 +232,8 @@ export default function Meals() {
         />
         <StatCard
           label="আপনার মিলের টাকা"
-          value={fmtTK(data.myBill)}
-          hint={`${bnDigits(data.myDays)} দিন মিল করেছেন`}
+          value={fmtTK(data.myDue)}
+          hint={`মিল বিল ${fmtTK(data.myBill)} − জমা ${fmtTK(data.myPaid || 0)}`}
           icon="user"
           tone="blue"
         />
@@ -263,8 +263,12 @@ export default function Meals() {
             <div>
               <strong>{selectedMember.name}</strong>
               <span className="muted"> · {bnDigits(selectedMember.days)} দিন মিল</span>
+              <span className="muted"> · জমা {fmtTK(selectedMember.paid || 0)}</span>
             </div>
-            <div className="meal-cal-bill">{fmtTK(selectedMember.bill || 0)}</div>
+            <div className="meal-cal-bill">
+              <span className="muted">মিলের টাকা</span>
+              {fmtTK(selectedMember.due || 0)}
+            </div>
           </div>
 
           {loading ? (
@@ -321,6 +325,8 @@ export default function Meals() {
                       <th>সদস্য</th>
                       <th className="right">মিল</th>
                       <th className="right">বিল</th>
+                      <th className="right">জমা</th>
+                      <th className="right">মিলের টাকা</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -335,9 +341,12 @@ export default function Meals() {
                           <span className="meal-name">{m.name}</span>
                           <span className="badge role">{ROLE_LABELS[m.role] || ''}</span>
                           {m.id === user?.id && <span className="meal-you">আমি</span>}
+                          <span className="meal-paid-name">জমা {fmtTK(m.paid || 0)}</span>
                         </td>
                         <td className="right nowrap strong">{bnDigits(m.days)} দিন</td>
                         <td className="right nowrap strong meal-bill">{fmtTK(m.bill || 0)}</td>
+                        <td className="right nowrap strong">{fmtTK(m.paid || 0)}</td>
+                        <td className={`right nowrap strong ${m.due < 0 ? 'meal-credit' : 'meal-due'}`}>{fmtTK(m.due || 0)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -346,6 +355,8 @@ export default function Meals() {
                       <td className="strong">মোট</td>
                       <td className="right strong">{bnDigits(data.totalDays)} দিন</td>
                       <td className="right strong">{fmtTK(data.totalExpense)}</td>
+                      <td className="right strong">{fmtTK(data.members.reduce((sum, m) => sum + (m.paid || 0), 0))}</td>
+                      <td className="right strong">{fmtTK(data.members.reduce((sum, m) => sum + (m.due || 0), 0))}</td>
                     </tr>
                   </tfoot>
                 </table>
