@@ -61,7 +61,8 @@ export default function Reports() {
     if (mode === 'year') {
       return { from: `${year}-01-01`, to: `${year}-12-31`, label: `${bnDigits(year)} সাল` };
     }
-    return { from: customFrom, to: customTo, label: `${fmtDate(customFrom)} — ${fmtDate(customTo)}` };
+    const [from, to] = customFrom <= customTo ? [customFrom, customTo] : [customTo, customFrom];
+    return { from, to, label: `${fmtDate(from)} — ${fmtDate(to)}` };
   }, [mode, year, month, customFrom, customTo]);
 
   useEffect(() => {
@@ -234,11 +235,21 @@ export default function Reports() {
             <>
               <label className="field compact">
                 <span>শুরুর তারিখ</span>
-                <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
+                <input
+                  type="date"
+                  value={customFrom}
+                  onInput={(e) => setCustomFrom(e.target.value)}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                />
               </label>
               <label className="field compact">
                 <span>শেষ তারিখ</span>
-                <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
+                <input
+                  type="date"
+                  value={customTo}
+                  onInput={(e) => setCustomTo(e.target.value)}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                />
               </label>
             </>
           )}
