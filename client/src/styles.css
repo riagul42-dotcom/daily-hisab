@@ -784,6 +784,18 @@ input, select, textarea, button {
   margin-top: 3px;
 }
 
+.stat-card-action {
+  margin-top: 8px;
+  border: none;
+  border-radius: 8px;
+  background: #dff4e8;
+  color: var(--green-700);
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .chart-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
